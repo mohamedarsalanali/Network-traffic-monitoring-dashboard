@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Network Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: white;
+        }
+
+        h2 {
+            text-align: center;
+            padding: 20px;
+            color: #38bdf8;
+            font-size: 28px;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            width: 90%;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            transition: 0.3s;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 25px rgba(0,0,0,0.5);
+        }
+
+        .card span {
+            display: block;
+            margin-top: 5px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        canvas {
+            background: white;
+            border-radius: 15px;
+            padding: 10px;
+            width: 90% !important;
+            max-width: 1000px;
+        }
+
+        h3 {
+            margin-top: 30px;
+        }
+
+        ul {
+            background: rgba(255,255,255,0.05);
+            padding: 15px;
+            border-radius: 10px;
+            width: 60%;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>🚀 Network Monitoring Dashboard</h2>
+
+<div class="container">
+
+<div class="cards">
+    <div class="card">📡 Device <span id="host"></span></div>
+    <div class="card">🌐 IP <span id="ip"></span></div>
+    <div class="card">🚨 Alert <span id="alert"></span></div>
+    <div class="card">📤 Upload <span id="uploadSpeed"></span> KB/s</div>
+    <div class="card">📥 Download <span id="downloadSpeed"></span> KB/s</div>
+</div>
+
+<canvas id="chart"></canvas>
+
+<h3>📡 Devices in Network</h3>
+<ul id="devices"></ul>
+
+</div>
+
+<script>
+let labels = [];
+let upload = [];
+let download = [];
+
+let prevAlert = "Normal";
+
+const ctx = document.getElementById('chart');
+
+const myChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: labels,
+        datasets: [
+            {
+                label: 'Upload',
+                data: upload,
+                borderColor: '#38bdf8',
+                tension: 0.4
+            },
+            {
+                label: 'Download',
+                data: download,
+                borderColor: '#f43f5e',
+                tension: 0.4
+            }
+        ]
+    }
+});
+
+// 🔹 Update Data
+async function updateData() {
+    const res = await fetch('/data');
+    const data = await res.json();
+
+    document.getElementById("ip").innerText = data.ip;
+    document.getElementById("host").innerText = data.hostname;
+    document.getElementById("alert").innerText = data.alert;
+    document.getElementById("uploadSpeed").innerText = data.upload;
+    document.getElementById("downloadSpeed").innerText = data.download;
+
+    if (data.alert !== "Normal" && prevAlert === "Normal") {
+        alert("🚨 High Traffic Detected!");
+        let audio = new Audio("https://www.soundjay.com/button/beep-07.wav");
+        audio.play();
+    }
+
+    prevAlert = data.alert;
+
+    const time = new Date().toLocaleTimeString();
+
+    labels.push(time);
+    upload.push(data.upload);
+    download.push(data.download);
+
+    if (labels.length > 10) {
+        labels.shift();
+        upload.shift();
+        download.shift();
+    }
+
+    myChart.update();
+}
+
+// 🔹 Load Devices
+async function loadDevices() {
+    try {
+        const res = await fetch('/devices');
+        const data = await res.json();
+
+        let list = "";
+        data.forEach(d => {
+            list += `<li>${d.ip} - ${d.mac}</li>`;
+        });
+
+        document.getElementById("devices").innerHTML = list;
+    } catch {
+        document.getElementById("devices").innerHTML = "<li>Device scan not available</li>";
+    }
+}
+
+setInterval(updateData, 1000);
+loadDevices();
+</script>
+
+</body>
+</html>
